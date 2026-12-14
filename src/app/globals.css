@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #0A0B0A;
+  --bg-secondary: #121412;
+  --bg-elevated: #1B1E1A;
+  --accent-blue: #D49B54;
+  --accent-cyan: #F2C98A;
+  --text-primary: #F5F1E8;
+  --text-secondary: #A39E93;
+  --border-subtle: #2A2D28;
+  --glass-bg: rgba(18, 20, 18, 0.72);
+  --glass-border: rgba(42, 45, 40, 0.88);
+}
+
+html {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  scroll-behavior: auto;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(212, 155, 84, 0.35);
+  color: #F5F1E8;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0A0B0A;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2A2D28;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #D49B54;
+}
+
+@layer components {
+  .lab-glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--glass-border);
+  }
+
+  .lab-surface {
+    background: linear-gradient(
+      180deg,
+      rgba(27, 30, 26, 0.76) 0%,
+      rgba(16, 18, 16, 0.88) 100%
+    );
+    border: 1px solid var(--border-subtle);
+  }
+
+  .lab-eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-ultra-wide text-lab-cyan/90;
+  }
+
+  .lab-heading {
+    @apply font-display tracking-tight text-lab-text;
+  }
+
+  .lab-editorial {
+    @apply font-editorial italic font-light text-lab-text/95;
+  }
+
+  .lab-divider {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(212, 155, 84, 0.45) 35%,
+      rgba(242, 201, 138, 0.55) 50%,
+      rgba(212, 155, 84, 0.45) 65%,
+      transparent 100%
+    );
+    height: 1px;
+  }
+}
+
+/* Subtle atmospheric grid overlay for editorial depth */
+.lab-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(212, 155, 84, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 155, 84, 0.08) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
