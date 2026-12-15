@@ -1,14 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Headphones,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  X,
-} from 'lucide-react';
+import { Pause, Play, X } from 'lucide-react';
 import { GUIDED_TOUR_STEPS } from '@/data/tour';
 import { useLab } from '@/providers/LabProvider';
 
@@ -23,6 +16,7 @@ function getSectionScrollRange(stepIndex) {
   const rect = el.getBoundingClientRect();
   const docTop = window.scrollY + rect.top;
   const vh = window.innerHeight;
+  const isMobile = window.innerWidth < 768;
   const maxScroll = Math.max(
     0,
     document.documentElement.scrollHeight - vh
@@ -30,17 +24,23 @@ function getSectionScrollRange(stepIndex) {
 
   const startY = step.id === 'hero' ? 0 : Math.max(0, docTop - 24);
 
-  // Use the next section's actual document position so GSAP pin-spacers (#projects) are 100% covered
   const nextStep = GUIDED_TOUR_STEPS[stepIndex + 1];
   const nextEl = nextStep ? document.getElementById(nextStep.id) : null;
 
-  let endY;
+  let naturalEndY;
   if (nextEl) {
     const nextDocTop = window.scrollY + nextEl.getBoundingClientRect().top;
-    // Glide all the way through this chamber (stopping cleanly just before the next chamber)
-    endY = Math.max(startY, nextDocTop - vh * 0.65);
+    naturalEndY = Math.max(startY, nextDocTop - vh * 0.65);
   } else {
-    endY = maxScroll;
+    naturalEndY = maxScroll;
+  }
+
+  // On mobile, cap scroll distance per chamber so it drifts slowly & calmly (~38px/sec)
+  // instead of racing down tall stacked sections.
+  let endY = naturalEndY;
+  if (isMobile) {
+    const maxGentleDistance = Math.round((step.durationSec || 6) * 38);
+    endY = Math.min(naturalEndY, startY + maxGentleDistance);
   }
 
   return {
@@ -53,8 +53,6 @@ export function GuidedTourController() {
   const { scrollToPosition } = useLab();
   const [active, setActive] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [stepIdx, setStepIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
 
   const audioRef = useRef(null);
   const stepIdxRef = useRef(0);
@@ -88,14 +86,12 @@ export function GuidedTourController() {
     activeRef.current = false;
     setActive(false);
     setPlaying(false);
-    setProgress(0);
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
   }, [cancelGlide]);
 
-  // Continuously glide through the current section in sync with audio playback
   const startGlideLoop = useCallback(() => {
     cancelGlide();
 
@@ -109,14 +105,11 @@ export function GuidedTourController() {
           : GUIDED_TOUR_STEPS[stepIdxRef.current]?.durationSec || 6;
 
       const ratio = Math.min(1, Math.max(0, audio.currentTime / duration));
-      setProgress(ratio * 100);
 
-      // After initial smooth arrival (~0.9s), glide smoothly across the section's range
       if (arrivalDoneRef.current) {
         const { startY, endY } = rangeRef.current;
         if (endY > startY + 12) {
-          // Remap ratio [0.12..0.95] -> [0..1] for cinematic ease-in-out glide
-          const glideT = Math.min(1, Math.max(0, (ratio - 0.12) / 0.83));
+          const glideT = Math.min(1, Math.max(0, (ratio - 0.14) / 0.82));
           const eased =
             glideT < 0.5
               ? 2 * glideT * glideT
@@ -146,19 +139,16 @@ export function GuidedTourController() {
       stepIdxRef.current = index;
       activeRef.current = true;
       arrivalDoneRef.current = false;
-      setStepIdx(index);
       setActive(true);
-      setProgress(0);
 
-      // Compute full scroll range & smoothly glide to section entrance
       const range = getSectionScrollRange(index);
       rangeRef.current = range;
-      scrollToPosition(range.startY, { duration: 0.9 });
+      scrollToPosition(range.startY, { duration: 1.0 });
 
       transitionTimerRef.current = setTimeout(() => {
         rangeRef.current = getSectionScrollRange(index);
         arrivalDoneRef.current = true;
-      }, 950);
+      }, 1050);
 
       const audio = ensureAudio();
       if (!audio) return;
@@ -169,7 +159,6 @@ export function GuidedTourController() {
 
       audio.onended = () => {
         cancelGlide();
-        setProgress(100);
         if (!activeRef.current) return;
         const nextIndex = stepIdxRef.current + 1;
         if (nextIndex < GUIDED_TOUR_STEPS.length) {
@@ -177,7 +166,7 @@ export function GuidedTourController() {
             if (activeRef.current) {
               playStep(nextIndex);
             }
-          }, 450);
+          }, 500);
         } else {
           transitionTimerRef.current = setTimeout(() => {
             stopTour();
@@ -233,80 +222,33 @@ export function GuidedTourController() {
 
   if (!active) return null;
 
-  const currentStep = GUIDED_TOUR_STEPS[stepIdx] || GUIDED_TOUR_STEPS[0];
-
   return (
     <aside
-      aria-label="Guided Audio Tour"
-      className="fixed inset-x-3 bottom-20 z-50 mx-auto max-w-2xl md:bottom-6"
+      aria-label="Guided Audio Tour Controls"
+      className="fixed right-4 top-16 z-50 sm:right-6 sm:top-20"
     >
-      <div className="lab-glass relative overflow-hidden rounded-2xl px-4 py-3.5 shadow-2xl shadow-black/80 sm:px-5">
-        {/* Audio progress bar */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-[2px] bg-lab-border/50"
+      <div className="lab-glass flex items-center gap-1.5 rounded-full p-1.5 shadow-2xl shadow-black/80">
+        <button
+          type="button"
+          onClick={togglePlayPause}
+          aria-label={playing ? 'Pause audio tour' : 'Play audio tour'}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-lab-blue text-[#0A0B0A] transition-colors hover:bg-lab-cyan"
         >
-          <div
-            className="h-full bg-gradient-to-r from-lab-blue to-lab-cyan transition-[width] duration-150"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
+          {playing ? (
+            <Pause className="h-4 w-4" />
+          ) : (
+            <Play className="h-4 w-4 translate-x-[1px]" />
+          )}
+        </button>
 
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-lab-cyan">
-              <Headphones className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                Guided Tour · {currentStep.index}/10 — {currentStep.title}
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-lab-text/95 sm:text-sm">
-              “{currentStep.caption}”
-            </p>
-          </div>
-
-          {/* Controls */}
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => playStep(Math.max(0, stepIdx - 1))}
-              disabled={stepIdx === 0}
-              aria-label="Previous chamber"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-lab-border bg-lab-bg/70 text-lab-muted transition-colors hover:text-lab-text disabled:opacity-35"
-            >
-              <SkipBack className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              aria-label={playing ? 'Pause tour' : 'Resume tour'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-lab-blue text-[#0A0B0A] transition-colors hover:bg-lab-cyan"
-            >
-              {playing ? (
-                <Pause className="h-3.5 w-3.5" />
-              ) : (
-                <Play className="h-3.5 w-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => playStep(stepIdx + 1)}
-              disabled={stepIdx >= GUIDED_TOUR_STEPS.length - 1}
-              aria-label="Next chamber"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-lab-border bg-lab-bg/70 text-lab-muted transition-colors hover:text-lab-text disabled:opacity-35"
-            >
-              <SkipForward className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={stopTour}
-              aria-label="Close guided tour"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-lab-border bg-lab-bg/70 text-lab-muted transition-colors hover:text-lab-text"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={stopTour}
+          aria-label="Close audio tour"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-lab-border bg-lab-bg/80 text-lab-muted transition-colors hover:text-lab-text"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
     </aside>
   );
