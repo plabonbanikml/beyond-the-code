@@ -113,6 +113,69 @@ body {
   background-size: 72px 72px;
 }
 
+/* Ultra-lightweight GPU-composited background animations (0% WebGL lag on mobile & desktop) */
+@keyframes lab-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lab-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes lab-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes lab-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0);
+    opacity: 0.8;
+  }
+}
+
+.animate-lab-orbit {
+  animation: lab-orbit 70s linear infinite;
+  will-change: transform;
+}
+
+.animate-lab-orbit-reverse {
+  animation: lab-orbit-reverse 95s linear infinite;
+  will-change: transform;
+}
+
+.animate-lab-breathe {
+  animation: lab-breathe 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-lab-float {
+  animation: lab-float 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
