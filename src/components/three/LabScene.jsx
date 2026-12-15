@@ -177,6 +177,8 @@ export function LabScene({ activeChamber, scrollProgress, pointerRef }) {
   const { camera } = useThree();
   const blueLightRef = useRef();
   const cyanLightRef = useRef();
+  const desiredPosRef = useRef(new THREE.Vector3());
+  const desiredTargetRef = useRef(new THREE.Vector3());
   const lookTarget = useRef(new THREE.Vector3(0, 0, 0));
   const speedRef = useRef(0.35);
 
@@ -193,15 +195,15 @@ export function LabScene({ activeChamber, scrollProgress, pointerRef }) {
     const [cx, cy, cz] = chamberConfig.camera.position;
     const [tx, ty, tz] = chamberConfig.camera.target;
 
-    const desiredPos = new THREE.Vector3(
+    desiredPosRef.current.set(
       cx + px * 0.55,
       cy + py * 0.35 - scrollProgress * 0.6,
       cz
     );
-    const desiredTarget = new THREE.Vector3(tx, ty, tz);
+    desiredTargetRef.current.set(tx, ty, tz);
 
-    camera.position.lerp(desiredPos, 0.045);
-    lookTarget.current.lerp(desiredTarget, 0.05);
+    camera.position.lerp(desiredPosRef.current, 0.045);
+    lookTarget.current.lerp(desiredTargetRef.current, 0.05);
     camera.lookAt(lookTarget.current);
 
     if (blueLightRef.current) {

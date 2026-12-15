@@ -54,9 +54,21 @@ export function LabProvider({ children }) {
     return () => mq.removeEventListener('change', onMqChange);
   }, []);
 
-  // Synchronize Lenis smooth scrolling with GSAP ScrollTrigger
+  // Synchronize Lenis smooth scrolling with GSAP ScrollTrigger (desktop fine-pointer only;
+  // mobile uses native touch momentum scrolling for butter-smooth 60-120fps performance)
   useEffect(() => {
     if (typeof window === 'undefined' || reducedMotion) return undefined;
+    const isTouchOrMobile =
+      window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
+    if (isTouchOrMobile) {
+      const onNativeScroll = () => {
+        const docHeight =
+          document.documentElement.scrollHeight - window.innerHeight;
+        setScrollProgress(docHeight > 0 ? window.scrollY / docHeight : 0);
+      };
+      window.addEventListener('scroll', onNativeScroll, { passive: true });
+      return () => window.removeEventListener('scroll', onNativeScroll);
+    }
 
     const lenis = new Lenis({
       duration: 1.15,

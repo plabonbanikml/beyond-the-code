@@ -86,8 +86,16 @@ export function AsciiPortrait({ src, alt }) {
 
       const cellW = width / cols;
       const cellH = height / rows;
+      const isMobileDevice = window.innerWidth < 768;
+      let lastFrameTime = 0;
 
       const draw = (time) => {
+        if (!isMobileDevice && !reducedMotion && time - lastFrameTime < 75 && time !== 0) {
+          animId = requestAnimationFrame(draw);
+          return;
+        }
+        lastFrameTime = time;
+
         ctx.fillStyle = '#0A0B0A';
         ctx.fillRect(0, 0, width, height);
 
@@ -102,9 +110,10 @@ export function AsciiPortrait({ src, alt }) {
             const cell = cells[y * cols + x];
             if (cell.char === ' ') continue;
 
-            const shimmer = reducedMotion
-              ? 0
-              : Math.sin(t + cell.phase) * 0.06 * cell.lum;
+            const shimmer =
+              reducedMotion || isMobileDevice
+                ? 0
+                : Math.sin(t + cell.phase) * 0.06 * cell.lum;
             const b = Math.min(1, Math.max(0.12, cell.lum + shimmer));
 
             // Warm Amber -> Champagne Gold -> Warm Ivory ramp
@@ -124,7 +133,8 @@ export function AsciiPortrait({ src, alt }) {
           }
         }
 
-        if (!reducedMotion && !cancelled) {
+        // Render once on mobile to eliminate continuous CPU/battery overhead
+        if (!reducedMotion && !isMobileDevice && !cancelled) {
           animId = requestAnimationFrame(draw);
         }
       };
